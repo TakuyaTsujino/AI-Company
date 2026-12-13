@@ -1,0 +1,31 @@
+# NOT ENABLED. Copy to .github/workflows/aico-tick.yml only after:
+#  1) owner sets ANTHROPIC_API_KEY as a repository secret (API usage is billed per token),
+#  2) owner reviews config/policy.json budgets.
+# Policy integrity in CI: the DB signature cannot protect against a committed policy change,
+# so policy changes MUST go through a reviewed PR (protect config/policy.json with CODEOWNERS).
+# CI therefore re-signs the committed policy; the owner's control point is git review.
+name: aico-tick
+on:
+  schedule: [{cron: "17 */6 * * *"}]   # every 6h
+  workflow_dispatch: {}
+concurrency: {group: aico-tick, cancel-in-progress: false}
+permissions: {contents: write}
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: npm install -g @anthropic-ai/claude-code
+      - env: {ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}"}
+        run: |
+          python -m aico import-snapshot
+          python -m aico policy-sign
+          python -m aico tick
+          python -m aico export-snapshot
+      - run: |
+          git config user.name aico-bot && git config user.email aico-bot@users.noreply.github.com
+          git add data/snapshot data/artifacts outbox && git commit -m "aico tick snapshot" || true
+          git push

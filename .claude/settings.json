@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py\"" }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Edit(config/policy.json)",
+      "Write(config/policy.json)",
+      "Bash(python -m aico approve:*)",
+      "Bash(python -m aico reject:*)",
+      "Bash(python -m aico resume:*)",
+      "Bash(python -m aico policy-sign:*)",
+      "Bash(python -m aico restore:*)"
+    ]
+  }
+}

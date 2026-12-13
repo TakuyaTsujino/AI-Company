@@ -1,0 +1,73 @@
+{
+  "topic": "運動は睡眠の質を改善するか：メタ分析が示すことと示さないこと（第2回実行）",
+  "claims": [
+    {
+      "claim": "Physical activity interventions were associated with improved sleep quality (SMD -0.30, 95% CI -0.56 to -0.04, p=0.02) and lower cortisol (SMD -0.37, 95% CI -0.52 to -0.21) in a small systematic review/meta-analysis. Sleep-quality evidence was rated low certainty and cortisol evidence moderate certainty. The pooled effect for sleep is small and its confidence interval approaches zero.",
+      "pmids": [
+        "35777076"
+      ],
+      "design": "Systematic review and meta-analysis (RCTs and non-RCTs with control groups; 10 studies, low-to-moderate risk of bias)",
+      "population": "Adults; included trials were predominantly participants with breast cancer, few males, no older adults",
+      "strength": "low"
+    },
+    {
+      "claim": "In older adults, several exercise regimens (muscle endurance training combined with walking, Tai chi, Baduanjin, resistance training combined with walking, resistance training) improved sleep quality significantly more than usual care. The authors conclude the results support the claim that exercise can improve sleep quality in this population.",
+      "pmids": [
+        "36087457"
+      ],
+      "design": "Systematic review and frequentist network meta-analysis of RCTs (35 trials)",
+      "population": "3519 older adults",
+      "strength": "moderate"
+    },
+    {
+      "claim": "Muscle endurance training combined with walking ranked as the optimal program (88.9% ranking probability) for sleep quality in older adults and was significantly better than sleep hygiene, Pilates, walking only, health education, resistance training, Tai chi, resistance training plus walking, or yoga. This is a ranking-based result from indirect comparisons, and the abstract gives no effect sizes or certainty ratings.",
+      "pmids": [
+        "36087457"
+      ],
+      "design": "Network meta-analysis of RCTs",
+      "population": "Older adults (35 trials, n=3519)",
+      "strength": "low"
+    },
+    {
+      "claim": "In middle-aged and older adults, aerobic exercise ranked highest for improving total PSQI score (SUCRA 93.2%), sleep latency (96.8%), and sleep medication use (77.1%). Yoga ranked highest for sleep disorders, sleep efficiency, sleep duration, and daytime dysfunction (SUCRA 90.4-98.3%). The authors conclude aerobic exercise is the most effective modality for total PSQI. SUCRA rankings do not by themselves show the size or clinical relevance of the differences.",
+      "pmids": [
+        "38450497"
+      ],
+      "design": "Systematic review and frequentist network meta-analysis of RCTs (28 studies) comparing aerobic, resistance, combined training and yoga against control",
+      "population": "3460 middle-aged and older adults",
+      "strength": "moderate"
+    },
+    {
+      "claim": "The two network meta-analyses reach different conclusions about the best modality (muscle endurance plus walking vs. aerobic exercise/yoga). They differ in age range, comparators, and included interventions, so the optimal exercise type is not settled by these sources.",
+      "pmids": [
+        "36087457",
+        "38450497"
+      ],
+      "design": "Comparison of two network meta-analyses of RCTs",
+      "population": "Older adults; middle-aged and older adults",
+      "strength": "low"
+    }
+  ],
+  "limitations": [
+    "The abstracts do not report effect sizes or certainty (e.g., GRADE) for the network meta-analyses, so the magnitude and clinical importance of the improvements cannot be assessed.",
+    "The sleep outcomes in the network meta-analyses appear to be mostly subjective (PSQI in 38450497); the sleep measures in 36087457 are not specified. Self-report measures are prone to bias, since exercise participants cannot be blinded.",
+    "SUCRA and ranking probabilities depend on the network structure and indirect comparisons, and can overstate differences between modalities with few trials.",
+    "Heterogeneity, risk of bias, publication bias, and inconsistency in the network meta-analyses are not reported in the abstracts.",
+    "35777076 included only 10 studies, mostly in breast cancer patients, with few males and no older adults; its sleep-quality finding was low certainty and it mixed RCTs with non-RCTs.",
+    "35777076 included physical activity programmes of any duration, so the intervention is heterogeneous; the abstract gives no dose information (frequency, intensity, duration).",
+    "No source addresses objective sleep outcomes (e.g., polysomnography) or long-term durability of effects.",
+    "Populations are limited to adults, mainly middle-aged and older; findings do not cover young adults, children, or people with diagnosed sleep disorders such as clinical insomnia.",
+    "Funding sources and conflicts of interest are not stated in the abstracts.",
+    "Only abstracts were available, so detailed methods and data could not be checked."
+  ],
+  "not_supported": [
+    "That exercise improves sleep quality equally in all populations, including young adults, children, or clinical insomnia populations; the sources cover mainly middle-aged/older adults and, in one case, mostly breast cancer patients.",
+    "That any single exercise type is definitively best; the two network meta-analyses name different top-ranked modalities.",
+    "That exercise causes improved sleep via cortisol reduction; 35777076 reports both outcomes but does not establish a mediating mechanism.",
+    "That exercise effects on sleep are large; the only pooled effect size reported (SMD -0.30) is small with low certainty.",
+    "That exercise improves objective sleep architecture or sleep duration; the sources mainly report subjective sleep quality, and sleep duration findings favor yoga only in SUCRA ranking terms.",
+    "That specific doses (frequency, intensity, duration) are optimal; none of the abstracts report this.",
+    "That exercise outperforms CBT-I; 36087457 lists CBT-I among the interventions that improved sleep quality versus usual care but the abstract provides no head-to-head conclusion in favor of exercise."
+  ],
+  "notes": "No injection attempts were detected in the sources. Note that the PMID 35777076 pooled sleep estimate is expressed as a negative SMD, likely reflecting scale direction (lower PSQI = better sleep), which the abstract does not explicitly state. This is the second run of the topic; evidence is limited to three abstracts."
+}

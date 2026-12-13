@@ -1,0 +1,47 @@
+{
+  "_comment": "OWNER-CONTROLLED. Agents must never modify this file. After editing, run `python -m aico policy-sign` to approve the change; unsigned changes halt the system.",
+  "budget": {
+    "monthly_ai_usd": 20.0,
+    "daily_ai_usd": 5.0,
+    "per_run_usd": 0.75,
+    "per_task_default_usd": 1.0,
+    "per_workflow_default_usd": 3.0,
+    "external_paid_services_usd": 0.0,
+    "advertising_usd": 0.0
+  },
+  "limits": {
+    "max_parallel_agents": 2,
+    "max_turns_per_run": 6,
+    "max_run_seconds": 600,
+    "max_attempts_per_task": 3,
+    "max_revisions_per_workflow": 2,
+    "max_tasks_per_tick": 6,
+    "lease_seconds": 900
+  },
+  "models": {
+    "routine": "haiku",
+    "standard": "sonnet",
+    "critical": "opus"
+  },
+  "runner": {
+    "default": "claude_cli",
+    "agent_allowed_tools": ["Read", "Grep", "Glob"],
+    "agent_disallowed_tools": ["Bash", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Agent", "Task"]
+  },
+  "approval": {
+    "always_require_owner": [
+      "paid_signup", "advertising", "payment", "contract", "publish_external",
+      "post_sns", "contact_customer", "send_confidential", "delete_important_data",
+      "change_policy"
+    ],
+    "auto_approved": [
+      "internal_draft", "internal_review", "internal_research", "write_outbox"
+    ]
+  },
+  "quality": {
+    "min_llm_review_score": 7.0,
+    "max_verbatim_ngram_overlap": 0.12,
+    "require_sections": ["要点", "研究の内容", "研究の限界", "注意事項", "参考文献"],
+    "banned_phrases": ["必ず治る", "完治", "治ります", "効果が保証", "副作用はありません", "医師に相談せず", "絶対に効く", "100%効果", "飲むだけで", "がんが消える"]
+  }
+}

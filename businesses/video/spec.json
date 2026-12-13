@@ -1,0 +1,20 @@
+{
+  "_source": "Master Development Prompt (owner calls it 'video business prompt v2'): §10 science content with original-paper verification, limitations, misinformation prevention, copyright, platform rules, separation from individual medical advice; produce pre-publication deliverables for human evaluation and demand validation.",
+  "_provisional": "Fields marked provisional were NOT specified by the owner and are Claude's defaults. Replace when the owner decides.",
+  "business_slug": "video_science_shorts",
+  "name": "第1事業部: 科学論文ベースのショート動画",
+  "format": {"width": 1080, "height": 1920, "fps": 30, "codec": "h264", "pix_fmt": "yuv420p", "_provisional": true},
+  "duration_seconds": {"min": 20, "max": 60, "_provisional": true},
+  "language": "ja",
+  "narration": {"enabled": false, "reason": "No TTS available in the cloud container without a paid service; adding one requires owner approval of a budget."},
+  "audio": {"track": "silent_aac", "reason": "platforms expect an audio stream; no music licensing risk"},
+  "reading_speed_chars_per_second": 6.0,
+  "max_chars_per_scene": 42,
+  "scenes": {"min": 4, "max": 9},
+  "required_end_card": "出典と注意",
+  "target_platforms": ["YouTube Shorts", "TikTok", "Instagram Reels"],
+  "_platform_note": "Posting is NOT implemented: every upload requires owner approval and a platform account/API credential the owner must provide.",
+  "banned_phrases": ["必ず治る", "完治", "治ります", "効果が保証", "副作用はありません", "絶対に効く", "100%効果", "飲むだけで", "がんが消える", "誰でも痩せる"],
+  "kill_criteria_provisional": "After 12 published videos (owner-approved): median views < 300 AND follower gain < 30 -> stop or change format.",
+  "continue_criteria_provisional": "Median views >= 1000 or saves/shares rate >= 2% -> continue and test narration."
+}

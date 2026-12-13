@@ -64,6 +64,14 @@ def main(argv=None):
     s = sp.add_parser("restore"); s.add_argument("file")
     sp.add_parser("improve")
     sp.add_parser("audit-verify")
+    s = sp.add_parser("start-video"); s.add_argument("--topic", required=True); s.add_argument("--pmid", required=True)
+    s.add_argument("--angle", default=""); s.add_argument("--business", default="video_science_shorts")
+    s = sp.add_parser("cycle", help="cloud cycle: restore memory if empty -> tick until idle -> persist")
+    s.add_argument("--no-push", action="store_true")
+    sp.add_parser("persist")
+    s = sp.add_parser("import-analytics"); s.add_argument("csv"); s.add_argument("--source", required=True)
+    s.add_argument("--business", default="video_science_shorts")
+    sp.add_parser("video-summary")
     s = sp.add_parser("export-snapshot"); s.add_argument("--dir", default="data/snapshot")
     s = sp.add_parser("import-snapshot"); s.add_argument("--dir", default="data/snapshot")
     a = ap.parse_args(argv)
@@ -130,6 +138,33 @@ def main(argv=None):
     elif a.cmd == "import-snapshot":
         from .snapshot import import_snapshot
         _p(import_snapshot(conn, Path(a.dir)))
+    elif a.cmd == "start-video":
+        from .video import workflow as VW
+        _p({"workflow_run_id": VW.start(conn, topic=a.topic, pmid=a.pmid, angle=a.angle,
+                                        business_id=memory.business_id(conn, a.business))})
+    elif a.cmd == "cycle":
+        from .persist import PersistRefused, persist
+        from .runtime import make_runner
+        from .scheduler import run_until_idle
+        from .snapshot import import_snapshot
+        out = {}
+        if not conn.execute("SELECT COUNT(*) n FROM audit_log").fetchone()["n"] and Path("data/snapshot/audit_log.jsonl").exists():
+            out["restored"] = import_snapshot(conn, Path("data/snapshot"))
+        out["ticks"] = run_until_idle(conn, make_runner())
+        try:
+            out["persist"] = persist(conn, push=not a.no_push)
+        except PersistRefused as e:
+            out["persist"] = f"REFUSED: {e}"
+        _p(out)
+    elif a.cmd == "persist":
+        from .persist import persist
+        _p(persist(conn))
+    elif a.cmd == "import-analytics":
+        from .analytics import import_csv
+        _p({"metrics_recorded": import_csv(conn, Path(a.csv), a.source, memory.business_id(conn, a.business))})
+    elif a.cmd == "video-summary":
+        from .analytics import summary
+        _p(summary(conn))
     elif a.cmd == "audit-verify":
         _p({"ok_and_first_bad_id": verify_audit_chain(conn)})
 

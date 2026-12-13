@@ -16,6 +16,10 @@ DEPARTMENTS = {
     "quality_assurance": {"agent": "qa_reviewer", "tier": "standard", "llm": True},
     "legal":      {"agent": "compliance", "tier": "routine",  "llm": True},
     "engineering": {"agent": "ops",       "tier": "routine",  "llm": False},  # pure code
+    # Video division (第1事業部). Reviewer uses a different, stronger model than the writer
+    # so that their errors are less correlated.
+    "video_production": {"agent": "video_writer",  "tier": "standard", "llm": True},
+    "video_qa":         {"agent": "video_reviewer", "tier": "critical", "llm": True},
 }
 
 

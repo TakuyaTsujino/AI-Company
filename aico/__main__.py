@@ -72,6 +72,8 @@ def main(argv=None):
     s = sp.add_parser("import-analytics"); s.add_argument("csv"); s.add_argument("--source", required=True)
     s.add_argument("--business", default="video_science_shorts")
     sp.add_parser("video-summary")
+    s = sp.add_parser("rerender"); s.add_argument("run_id", type=int)
+    sp.add_parser("sync-approvals", help="apply owner decisions committed on GitHub main under control/approvals/")
     s = sp.add_parser("export-snapshot"); s.add_argument("--dir", default="data/snapshot")
     s = sp.add_parser("import-snapshot"); s.add_argument("--dir", default="data/snapshot")
     a = ap.parse_args(argv)
@@ -150,6 +152,8 @@ def main(argv=None):
         out = {}
         if not conn.execute("SELECT COUNT(*) n FROM audit_log").fetchone()["n"] and Path("data/snapshot/audit_log.jsonl").exists():
             out["restored"] = import_snapshot(conn, Path("data/snapshot"))
+        from .approvals_git import sync
+        out["approvals"] = sync(conn)
         out["ticks"] = run_until_idle(conn, make_runner())
         try:
             out["persist"] = persist(conn, push=not a.no_push)
@@ -162,6 +166,12 @@ def main(argv=None):
     elif a.cmd == "import-analytics":
         from .analytics import import_csv
         _p({"metrics_recorded": import_csv(conn, Path(a.csv), a.source, memory.business_id(conn, a.business))})
+    elif a.cmd == "sync-approvals":
+        from .approvals_git import sync
+        _p(sync(conn))
+    elif a.cmd == "rerender":
+        from .video import workflow as VW
+        _p({"task_id": VW.rerender(conn, a.run_id)})
     elif a.cmd == "video-summary":
         from .analytics import summary
         _p(summary(conn))

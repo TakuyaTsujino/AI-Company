@@ -10,6 +10,15 @@ import re
 import unicodedata
 
 NUM_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_WORDS = {w: i for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen twenty".split())}
+_WORDS.update({"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+               "hundred": 100})
+_KANJI = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+GENERAL_RE = re.compile(r"一般(的な)?情報|情報提供|情報の提供")
+NOT_ADVICE_RE = re.compile(r"(医療|医学的?|個別の?)(上の)?(助言|アドバイス).{0,10}(ではありません|ではない|に代わる)")
+CONSULT_RE = re.compile(r"(医師|医療機関|専門家|主治医).{0,12}(相談|受診)")
 
 
 def norm(s: str) -> str:
@@ -17,9 +26,14 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", "", s)
 
 
-def numbers(s: str) -> set[str]:
-    """Numbers in canonical form: '3,519'->'3519', '−0.30'->'0.30' -> '0.3'."""
+def numbers(s: str, words: bool = False) -> set[str]:
+    """Numbers in canonical form: '3,519'->'3519', '−0.30'->'0.3'. With words=True also
+    English number words ('Ten' -> '10'), as abstracts often spell small counts out."""
     out = set()
+    if words:
+        for w in re.findall(r"[A-Za-z]+", s or ""):
+            if w.lower() in _WORDS:
+                out.add(str(_WORDS[w.lower()]))
     for m in NUM_RE.findall(unicodedata.normalize("NFKC", s or "")):
         v = m.replace(",", "")
         if "." in v:
@@ -59,7 +73,8 @@ def check_script(script: dict, sources: list[dict], spec: dict) -> dict:
         if src is None:
             bad_nums.append((s["text"][:24], "number without citation"))
             continue
-        allowed = numbers(src.get("abstract", "")) | numbers(src.get("title", "")) | numbers(str(src.get("year", "")))
+        allowed = (numbers(src.get("abstract", ""), words=True) | numbers(src.get("title", ""), words=True)
+                   | numbers(str(src.get("year", ""))))
         missing = nums - allowed
         if missing:
             bad_nums.append((s["text"][:24], f"not in PMID {s.get('pmid')}: {sorted(missing)}"))
@@ -68,8 +83,9 @@ def check_script(script: dict, sources: list[dict], spec: dict) -> dict:
     hits = [p for p in spec["banned_phrases"] if norm(p) in text_all]
     add("no_banned_health_claims", not hits, f"hits={hits}")
     cav = norm(script.get("caveat", ""))
-    add("caveat_general_info_and_consult",
-        ("一般的な情報" in cav or "情報提供" in cav) and ("医師" in cav or "医療機関" in cav or "専門家" in cav),
-        "caveat must say it is general information and to consult a physician")
+    g, na, co = bool(GENERAL_RE.search(cav)), bool(NOT_ADVICE_RE.search(cav)), bool(CONSULT_RE.search(cav))
+    add("caveat_general_info_and_consult", g and na and co,
+        f"caveat must state general information / not individual medical advice / consult a physician: "
+        f"general={g} not_advice={na} consult={co}")
     add("title_present", 4 <= len(norm(script.get("title", ""))) <= 40, f"title={script.get('title', '')!r}")
     return {"pass": all(c["pass"] for c in checks), "checks": checks, "total_seconds": total}

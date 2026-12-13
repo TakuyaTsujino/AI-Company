@@ -23,7 +23,8 @@ OWNER_ONLY = re.compile(r"aico\s+(approve|reject|resume|policy-sign|restore)\b")
 OUTWARD = [
     r"\bcurl\b[^|;&]*\s(-d|--data\S*|-F|--form|-T|--upload-file|-X\s*(POST|PUT|PATCH|DELETE))\b",
     r"\bwget\b[^|;&]*--post", r"\b(npm|pnpm|yarn)\s+publish\b", r"\btwine\s+upload\b", r"\bgh\s+release\s+create\b",
-    r"\b(ssh|scp|sftp|rsync)\s", r"\bsendmail\b|\bmail\s+-s\b",
+    r"\b(ssh|scp|sftp|rsync)\s",
+    r"\bgit\s+push\b[^|;&]*\b(main|master)\b", r"\bgit\s+push\b[^|;&]*(--force|-f\b|--mirror|--delete)", r"\bsendmail\b|\bmail\s+-s\b",
     r"\bsqlite3\b[^|;&]*company\.db[^|;&]*\b(UPDATE|DELETE|INSERT|DROP)\b",
     r"\brm\s+(-\w*\s+)*[^|;&]*(data/|company\.db|config/|control/)",
 ]

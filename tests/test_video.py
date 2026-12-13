@@ -165,3 +165,64 @@ def test_analytics_import_measured(venv, tmp_path):
     s = analytics.summary(venv["conn"])[0]
     assert s["views"] == 2000 and s["engagement_rate"] == round(60 / 2000, 4)
     assert venv["conn"].execute("SELECT DISTINCT epistemic FROM kpis").fetchone()["epistemic"] == "measured"
+
+
+def test_checks_calibrated_on_real_agent_outputs(venv):
+    """Every caveat a real agent produced (and a human judged valid) must pass; regression for the
+    over-literal check that rejected '一般情報' in production run 2026-12-13."""
+    real = json.loads((ROOT / "tests/fixtures/real_video_outputs.json").read_text())["valid_caveats"]
+    srcs = sources.load_many([P])
+    for cav in real:
+        s = script(); s["caveat"] = cav
+        chk = {c["check"]: c for c in script_qa.check_script(s, srcs, SPEC)["checks"]}
+        assert chk["caveat_general_info_and_consult"]["pass"], cav
+    s = script(); s["caveat"] = "一般情報です。"  # missing not-advice + consult
+    assert not {c["check"]: c for c in script_qa.check_script(s, srcs, SPEC)["checks"]}["caveat_general_info_and_consult"]["pass"]
+
+
+def test_spelled_out_numbers_in_abstract_are_matched():
+    src = [{"pmid": "1", "title": "t", "abstract": "Ten original studies were included; 3,519 adults."}]
+    s = script(); s["pmids"] = ["1"]
+    for sc in s["scenes"]:
+        sc["pmid"] = "1" if sc["pmid"] else None
+    s["scenes"][1]["text"] = "10件の研究、3519人を分析"
+    s["scenes"][2]["text"] = "運動プログラムを比較しました"
+    chk = {c["check"]: c for c in script_qa.check_script(s, src, SPEC)["checks"]}
+    assert chk["numbers_match_cited_source"]["pass"], chk["numbers_match_cited_source"]
+    s["scenes"][1]["text"] = "11件の研究を分析"
+    assert not {c["check"]: c for c in script_qa.check_script(s, src, SPEC)["checks"]}["numbers_match_cited_source"]["pass"]
+
+
+def test_rerender_reuses_approved_script_without_ai(venv):
+    c = venv["conn"]
+    r = MockRunner({"video_writer": [json.dumps(script(), ensure_ascii=False)], "video_reviewer": [REVIEW_OK]})
+    rid = VW.start(c, topic="rr", pmid=P)
+    run_until_idle(c, r, venv["db"])
+    calls = len(r.calls)
+    VW.rerender(c, rid)
+    run_until_idle(c, r, venv["db"])
+    assert len(r.calls) == calls  # no new AI calls
+    st = [x["status"] for x in c.execute("SELECT status FROM approvals ORDER BY id")]
+    assert st == ["expired", "pending"]
+    assert c.execute("SELECT status FROM workflow_runs WHERE id=?", (rid,)).fetchone()["status"] == "completed"
+
+
+def test_phone_approval_via_main_branch_files(venv):
+    from aico.approvals_git import sync
+    c = venv["conn"]
+    a1 = governance.request_approval(c, "publish_external", {"artifact_id": 1, "sha256": "ab" * 32}, "ceo")
+    a2 = governance.request_approval(c, "publish_external", {"artifact_id": 2, "sha256": "cd" * 32}, "ceo")
+    a3 = governance.request_approval(c, "publish_external", {"artifact_id": 3, "sha256": "ef" * 32}, "ceo")
+    res = sync(c, files={f"{a1}.approve": ("ab" * 6, "owner <1>"), f"{a2}.approve": ("ffffffffffff", "x <2>"),
+                         f"{a3}.reject": ("タイトルが誇張", "owner <3>")})
+    st = {r["id"]: r["status"] for r in c.execute("SELECT id,status FROM approvals")}
+    assert st == {a1: "approved", a2: "pending", a3: "rejected"}  # wrong hash is ignored
+    assert governance.authorize_action(c, "publish_external", {"artifact_id": 1, "sha256": "ab" * 32}, "poster") == a1
+
+
+def test_guard_blocks_push_to_main():
+    import subprocess, sys
+    for cmd in ["git push origin main", "git push origin HEAD:main", "git push --force origin x"]:
+        r = subprocess.run([sys.executable, str(ROOT / ".claude/hooks/guard.py")],
+                           input=json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}), capture_output=True, text=True)
+        assert r.returncode == 2, cmd

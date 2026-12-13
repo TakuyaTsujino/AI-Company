@@ -6,6 +6,7 @@ durations, animated progress bar, silent AAC track, H.264/yuv420p, faststart.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -30,19 +31,39 @@ def font_path() -> str:
     raise RenderError("no Japanese font found")
 
 
+def _phrases(text: str) -> list[str]:
+    """Phrase-level segmentation (budoux, Apache-2.0) so lines don't break inside words;
+    falls back to single characters when budoux is unavailable. ASCII/digit runs stay whole."""
+    try:
+        import budoux
+        parts = budoux.load_default_japanese_parser().parse(text)
+    except Exception:  # noqa: BLE001
+        parts = list(text)
+    out = []
+    for p in parts:  # keep runs like 'PMID 35777076' or '3,460' unbroken
+        out.extend(t for t in re.split(r"([A-Za-z0-9.,%=+\-]+(?: [A-Za-z0-9.,%=+\-]+)*)", p) if t)
+    return out
+
+
 def wrap(text: str, font, max_w: int) -> list[str]:
     lines, cur = [], ""
-    for ch in text:
-        if ch == "\n":
-            lines.append(cur); cur = ""; continue
-        if font.getlength(cur + ch) > max_w and cur:
-            if ch in NO_LINE_START:      # kinsoku: keep punctuation on previous line
-                cur += ch; lines.append(cur); cur = ""; continue
-            lines.append(cur); cur = ch
-        else:
-            cur += ch
-    if cur:
-        lines.append(cur)
+    for seg in text.split("\n"):
+        for ph in _phrases(seg):
+            if font.getlength(cur + ph) <= max_w:
+                cur += ph
+                continue
+            if cur and ph[0] in NO_LINE_START and font.getlength(cur + ph[0]) <= max_w + font.size:
+                cur += ph[0]; ph = ph[1:]           # kinsoku: punctuation stays on the line
+            if cur:
+                lines.append(cur); cur = ""
+            while ph and font.getlength(ph) > max_w:  # phrase longer than a line: hard split
+                k = len(ph)
+                while k > 1 and font.getlength(ph[:k]) > max_w:
+                    k -= 1
+                lines.append(ph[:k]); ph = ph[k:]
+            cur = ph
+        if cur:
+            lines.append(cur); cur = ""
     return lines
 
 
@@ -98,8 +119,11 @@ def render(script: dict, sources: list[dict], spec: dict, out_path: Path, work_d
     pal = PALETTES[palette_idx % len(PALETTES)]
     entries, total = [], 0.0
     header = "論文で読む科学 | 一般向け解説"
+    main_src = by.get(str((script.get("pmids") or [None])[0]))
     for i, sc in enumerate(script["scenes"]):
-        img = card(w, h, pal, header, script["title"], sc["text"], cite_label(by.get(str(sc.get("pmid")))))
+        # every scene shows its source (one-paper videos: the paper itself)
+        src = by.get(str(sc.get("pmid"))) or main_src
+        img = card(w, h, pal, header, script["title"], sc["text"], cite_label(src))
         p = work_dir / f"scene_{i:02d}.png"
         img.save(p)
         entries.append((p, float(sc["seconds"])))

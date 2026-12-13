@@ -1,0 +1,1 @@
+budoux>=0.10  # optional: Japanese phrase-aware line breaking for video captions

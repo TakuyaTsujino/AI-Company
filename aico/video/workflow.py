@@ -253,3 +253,27 @@ def advance(conn, task_id: int, out: dict, actor="ceo") -> None:
                       idempotency_key=f"wf{rid}:package:{out['video_artifact_id']}", input=out, **common)
     elif step == "package":
         _finish(conn, rid, "completed", f"ready for owner review; approval #{out['approval_id']}")
+
+
+def rerender(conn, run_id: int, actor="owner") -> int:
+    """Re-render a completed run from its already-approved script (renderer changed; no AI cost).
+    The old pending publish approval is expired; media QA and packaging run again."""
+    run = conn.execute("SELECT * FROM workflow_runs WHERE id=? AND workflow=?", (run_id, WORKFLOW)).fetchone()
+    if run is None or run["status"] != "completed":
+        raise StepError(f"run {run_id} is not a completed {WORKFLOW} run")
+    rv = conn.execute("SELECT * FROM tasks WHERE workflow_run_id=? AND step='script_review' AND status='completed'"
+                      " ORDER BY id DESC LIMIT 1", (run_id,)).fetchone()
+    out = json.loads(rv["output_json"])
+    if not out.get("pass"):
+        raise StepError("latest script review did not pass")
+    n = conn.execute("SELECT COUNT(*) n FROM tasks WHERE workflow_run_id=? AND step='render'", (run_id,)).fetchone()["n"]
+    with tx(conn):
+        conn.execute("UPDATE approvals SET status='expired', reason=COALESCE(reason,'')||' [expired: re-rendered]'"
+                     " WHERE status='pending' AND artifact_id IN (SELECT id FROM artifacts WHERE workflow_run_id=?)",
+                     (run_id,))
+        conn.execute("UPDATE artifacts SET status='archived' WHERE workflow_run_id=? AND kind='video'", (run_id,))
+        conn.execute("UPDATE workflow_runs SET status='running', result=NULL, updated_at=? WHERE id=?", (now(), run_id))
+        audit(conn, actor, "video_rerender", f"workflow_run:{run_id}", {})
+    return T.create_task(conn, title=f"Re-render #{n + 1}", department="engineering", step="render", priority=1,
+                         business_id=run["business_id"], workflow_run_id=run_id, budget_usd=0.01,
+                         idempotency_key=f"wf{run_id}:rerender:{n + 1}", input=out, actor=actor)

@@ -106,6 +106,13 @@ def _save_artifact(conn, task, kind: str, name: str, text: str, author: str, ver
     return aid
 
 
+def _verified_text(art) -> str:
+    text = Path(art["path"]).read_text()
+    if hashlib.sha256(text.encode()).hexdigest() != art["sha256"]:
+        raise StepError(f"artifact {art['id']} file changed after save (integrity check failed)")
+    return text
+
+
 def _latest_article(conn, run_id):
     return conn.execute("SELECT * FROM artifacts WHERE workflow_run_id=? AND kind='article' ORDER BY version DESC LIMIT 1",
                         (run_id,)).fetchone()
@@ -125,6 +132,9 @@ def _agent(conn, runner, dept, task, run, prompt):
 def step_research(conn, runner, task, run):
     inp = json.loads(task["input_json"])
     srcs = sources.load_many(inp["pmids"])
+    flagged = [s_["pmid"] for s_ in srcs if s_.get("injection_flags")]
+    if flagged:
+        raise sources.QuarantinedSource(f"sources flagged for prompt injection, owner review required: {flagged}")
     prompt = (f"Topic: {inp['topic']}\n\nSources:\n{sources.render_for_agent(srcs)}\n\n"
               "Produce the JSON research brief now.")
     res = _agent(conn, runner, "r_and_d", task, run, prompt)
@@ -195,7 +205,7 @@ def step_qa(conn, runner, task, run):
 
 def step_compliance(conn, runner, task, run):
     art = _latest_article(conn, run["id"])
-    text = Path(art["path"]).read_text()
+    text = _verified_text(art)
     res = _agent(conn, runner, "legal", task, run, f"ARTICLE:\n<article>\n{text}\n</article>\nReturn the JSON verdict now.")
     v = extract_json(res.text)
     ok = v.get("verdict") == "pass"
@@ -217,7 +227,7 @@ def step_package(conn, runner, task, run):
     if fails or passes < 3:
         raise StepError(f"artifact {art['id']} has not passed all reviews (fails={fails}, passes={passes})")
     authorize_action(conn, "write_outbox", {"artifact_id": art["id"]}, "ceo")
-    text = Path(art["path"]).read_text()
+    text = _verified_text(art)
     out = outbox_dir() / f"run{run['id']}_article_v{art['version']}.md"
     header = (f"<!-- AICO DRAFT - NOT PUBLISHED. artifact={art['id']} sha256={art['sha256']} "
               f"status=awaiting_owner_review generated={now()} -->\n")
@@ -267,8 +277,10 @@ def advance(conn, task_id: int, output: dict, actor="ceo") -> None:
             if run["revisions"] >= run["max_revisions"]:
                 _finish(conn, run["id"], "failed", f"quality not met after {run['revisions']} revisions; nothing published")
                 return
-            with tx(conn):
-                conn.execute("UPDATE workflow_runs SET revisions=revisions+1, updated_at=? WHERE id=?", (now(), run["id"]))
+            key = f"wf{run['id']}:draft:{v + 1}"
+            with tx(conn):  # idempotent on replay (reconciler): only count a revision once
+                if not conn.execute("SELECT 1 FROM tasks WHERE idempotency_key=?", (key,)).fetchone():
+                    conn.execute("UPDATE workflow_runs SET revisions=revisions+1, updated_at=? WHERE id=?", (now(), run["id"]))
             T.create_task(conn, title=f"Revise article v{v + 1}", department="production", step="draft", priority=3,
                           depends_on=[task_id], idempotency_key=f"wf{run['id']}:draft:{v + 1}",
                           input={"feedback": output["feedback"]}, **common)

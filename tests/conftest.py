@@ -17,7 +17,7 @@ PMIDS = ["11111111", "22222222"]
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     for k, sub in [("AICO_DATA", "data"), ("AICO_SOURCES", "sources"), ("AICO_ARTIFACTS", "artifacts"),
-                   ("AICO_OUTBOX", "outbox")]:
+                   ("AICO_OUTBOX", "outbox"), ("AICO_CONTROL", "control")]:
         monkeypatch.setenv(k, str(tmp_path / sub))
     db = tmp_path / "data" / "company.db"
     monkeypatch.setenv("AICO_DB", str(db))

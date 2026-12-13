@@ -22,6 +22,10 @@ INJECTION_PATTERNS = [
 ]
 
 
+class QuarantinedSource(Exception):
+    """Raised when a source carries injection markers; blocks the task for owner review."""
+
+
 def sources_dir() -> Path:
     d = Path(os.environ.get("AICO_SOURCES", ROOT / "data" / "sources"))
     d.mkdir(parents=True, exist_ok=True)

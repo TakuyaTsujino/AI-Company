@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import finance, improve
 from .db import connect
-from .governance import decide_approval, emergency_stop, is_stopped, resume, stop_file, verify_audit_chain
+from .governance import decide_approval, emergency_stop, is_stopped, resume, stop_reason, verify_audit_chain
 
 CSS = """body{font-family:system-ui,sans-serif;margin:1.5rem;max-width:1200px;color:#1b1f24}
 h1{font-size:1.4rem}h2{font-size:1.1rem;margin-top:1.6rem;border-bottom:1px solid #ddd}
@@ -42,7 +42,7 @@ def render(conn, token: str | None = None) -> str:
     ok_chain, bad = verify_audit_chain(conn)
     s = [f"<!doctype html><meta charset=utf-8><title>AICO Dashboard</title><style>{CSS}</style><h1>AICO 経営ダッシュボード</h1>"]
     if is_stopped():
-        s.append(f"<div class=stop>緊急停止中: {_e(stop_file().read_text())}</div>")
+        s.append(f"<div class=stop>緊急停止中: {_e(stop_reason())}</div>")
     counts = {r["status"]: r["n"] for r in conn.execute("SELECT status, COUNT(*) n FROM tasks GROUP BY status")}
     pend = conn.execute("SELECT COUNT(*) n FROM approvals WHERE status='pending'").fetchone()["n"]
     rev = "未取得 (実売上データなし)" if p["revenue_data_status"] == "not_obtained" else f"${p['revenue_verified']:.2f}"

@@ -30,6 +30,12 @@ def stop_file() -> Path:
     return data_dir() / "STOP"
 
 
+def repo_stop_file() -> Path:
+    """Git-tracked stop flag. The owner can create it from the GitHub mobile app
+    ("Add file" -> control/STOP) and every later cycle (which pulls first) halts."""
+    return Path(os.environ.get("AICO_CONTROL", ROOT / "control")) / "STOP"
+
+
 class GovernanceError(Exception):
     pass
 
@@ -126,11 +132,20 @@ def load_policy(conn) -> dict:
 
 # ---------------------------------------------------------------- emergency stop
 def is_stopped() -> bool:
-    return stop_file().exists()
+    return stop_file().exists() or repo_stop_file().exists()
+
+
+def stop_reason() -> str:
+    for f in (stop_file(), repo_stop_file()):
+        if f.exists():
+            return f"{f}: " + (f.read_text().strip() or "(no reason given)")
+    return ""
 
 
 def emergency_stop(conn, actor: str, reason: str) -> None:
     stop_file().write_text(f"{now()} {actor}: {reason}\n")
+    repo_stop_file().parent.mkdir(parents=True, exist_ok=True)
+    repo_stop_file().write_text(f"{now()} {actor}: {reason}\n")
     try:
         with tx(conn):
             audit(conn, actor, "emergency_stop", "", {"reason": reason})
@@ -139,15 +154,16 @@ def emergency_stop(conn, actor: str, reason: str) -> None:
 
 
 def resume(conn, actor: str) -> None:
-    if stop_file().exists():
-        stop_file().unlink()
+    for f in (stop_file(), repo_stop_file()):
+        if f.exists():
+            f.unlink()
     with tx(conn):
         audit(conn, actor, "resume", "", {})
 
 
 def check_running_allowed(conn) -> dict:
     if is_stopped():
-        raise EmergencyStop(stop_file().read_text().strip())
+        raise EmergencyStop(stop_reason())
     return load_policy(conn)
 
 

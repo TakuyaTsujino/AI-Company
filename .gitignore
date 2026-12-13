@@ -8,3 +8,7 @@ data/backups/
 data/STOP
 data/tick.lock
 data/run*_tick.json
+# Business data & media are committed ONLY by `python -m aico persist`, which refuses while the repo is public.
+data/
+outbox/
+media/

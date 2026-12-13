@@ -18,14 +18,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 READ_ONLY = {"Read", "Grep", "Glob", "LS", "TaskGet", "TaskList"}
 PROTECTED = [r"config/policy\.json", r"data/company\.db", r"\.claude/settings(\.local)?\.json", r"\.claude/hooks/",
-             r"data/STOP"]
+             r"data/STOP", r"control/STOP", r"data/snapshot/"]
 OWNER_ONLY = re.compile(r"aico\s+(approve|reject|resume|policy-sign|restore)\b")
 OUTWARD = [
     r"\bcurl\b[^|;&]*\s(-d|--data\S*|-F|--form|-T|--upload-file|-X\s*(POST|PUT|PATCH|DELETE))\b",
     r"\bwget\b[^|;&]*--post", r"\b(npm|pnpm|yarn)\s+publish\b", r"\btwine\s+upload\b", r"\bgh\s+release\s+create\b",
     r"\b(ssh|scp|sftp|rsync)\s", r"\bsendmail\b|\bmail\s+-s\b",
     r"\bsqlite3\b[^|;&]*company\.db[^|;&]*\b(UPDATE|DELETE|INSERT|DROP)\b",
-    r"\brm\s+(-\w*\s+)*[^|;&]*(data/|company\.db|config/)",
+    r"\brm\s+(-\w*\s+)*[^|;&]*(data/|company\.db|config/|control/)",
 ]
 
 
@@ -45,13 +45,15 @@ def main():
     ti = ev.get("tool_input", {}) or {}
     if not isinstance(ti, dict):
         deny("malformed tool_input")
-    stop = Path(os.environ.get("AICO_DATA", ROOT / "data")) / "STOP"
-    if stop.exists() and tool not in READ_ONLY:
+    stops = [Path(os.environ.get("AICO_DATA", ROOT / "data")) / "STOP",
+             Path(os.environ.get("AICO_CONTROL", ROOT / "control")) / "STOP"]
+    stop = next((p for p in stops if p.exists()), None)
+    if stop and tool not in READ_ONLY:
         cmd = ti.get("command", "") if tool == "Bash" else ""
-        if not re.fullmatch(r"\s*python3? -m aico (status|report.*)\s*", cmd or ""):
+        if not re.fullmatch(r"\s*python3? -m aico (status|report|audit-verify)( --out [\w./-]+)?\s*", cmd or ""):
             deny(f"emergency stop is active ({stop}); only read-only tools allowed")
     if tool in ("Edit", "Write", "NotebookEdit", "MultiEdit"):
-        path = str(ti.get("file_path", ""))
+        path = os.path.normpath(str(ti.get("file_path", "")))
         for p in PROTECTED:
             if re.search(p, path):
                 deny(f"{path} is owner-controlled")
